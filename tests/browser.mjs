@@ -1,0 +1,180 @@
+// Memerlukan Chrome headless dengan --remote-debugging-port=9222, dan server lokal :8000.
+// Menggunakan Chrome DevTools Protocol bawaan; tidak memasang dependency.
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const target = await (await fetch('http://127.0.0.1:9222/json/new?about:blank', { method: 'PUT' })).json();
+const socket = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+let nextId = 0;
+const pending = new Map();
+const errors = [], failedRequests = [];
+let onLoad;
+socket.onmessage = event => {
+  const packet = JSON.parse(event.data);
+  if (packet.id) { const p = pending.get(packet.id); pending.delete(packet.id); packet.error ? p.reject(new Error(JSON.stringify(packet.error))) : p.resolve(packet.result); }
+  if (packet.method === 'Runtime.exceptionThrown') errors.push(packet.params.exceptionDetails.text + ': ' + (packet.params.exceptionDetails.exception?.description || ''));
+  if (packet.method === 'Page.loadEventFired') onLoad?.();
+  if (packet.method === 'Network.responseReceived' && packet.params.response.status >= 400) failedRequests.push(packet.params.response.url);
+};
+function call(method, params = {}) { return new Promise((resolve, reject) => { const id = ++nextId; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params })); }); }
+async function evaluate(expression) { const result = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description); return result.result.value; }
+async function until(expression) { return evaluate(`new Promise((resolve,reject)=>{const deadline=Date.now()+8000;function check(){if(${expression})resolve(true);else if(Date.now()>deadline)reject(new Error('Condition timed out'));else setTimeout(check,40)}check()})`); }
+async function navigate(path = '/') { const loaded = new Promise(resolve => { onLoad = resolve; }); await call('Page.navigate', { url: 'http://127.0.0.1:8000' + path }); await loaded; onLoad = null; }
+async function screenshot(name) { await evaluate('Promise.all(document.getAnimations().map(a => a.finished.catch(()=>{})))'); const result = await call('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`/private/tmp/undangan-${name}.png`, Buffer.from(result.data, 'base64')); }
+async function size(width, height = 900) { await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 }); }
+async function click(selector) { await call('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)}).click()`, userGesture: true }); }
+await call('Page.enable'); await call('Runtime.enable'); await call('Network.enable');
+for (const width of [360, 390, 768, 1440]) {
+  await size(width, width < 768 ? 844 : 1000);
+  await navigate('/?to=' + encodeURIComponent('Nova Irdasari & Keluarga'));
+  await until("document.body.classList.contains('js-ready')");
+  assert.equal(await evaluate("document.querySelector('#background-music').getAttribute('src')"), null);
+  assert.equal(await evaluate("document.querySelector('[data-guest]').textContent"), 'Nova Irdasari & Keluarga');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), `Cover overflow ${width}`);
+  assert.ok(await evaluate("(()=>{const r=document.querySelector('#open-invitation').getBoundingClientRect();return r.bottom<=innerHeight&&r.top>=0})()"), `Cover button outside viewport ${width}`);
+  await screenshot(`cover-${width}`);
+  await click('#open-invitation');
+  await until("document.querySelector('#background-music').readyState >= 2 && !document.querySelector('#background-music').paused");
+  assert.ok(await evaluate("document.body.classList.contains('is-open')"));
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), `Content overflow ${width}`);
+  assert.equal(await evaluate("document.activeElement.id"), 'isi-undangan');
+  await screenshot(`open-${width}`);
+}
+for (const name of ['', 'Lia Amanda & Keluarga', 'A'.repeat(300), '<script>window.hacked=1</script>', 'Ibu "Siti" & Keluarga']) {
+  await navigate('/?to=' + encodeURIComponent(name)); await until("document.body.classList.contains('js-ready')");
+  assert.equal(await evaluate("document.querySelector('[data-guest]').textContent"), name ? Array.from(name).slice(0,120).join('') : 'Bapak/Ibu/Saudara/i');
+  assert.equal(await evaluate('!!window.hacked'), false);
+}
+await click('#open-invitation');
+await click('.gallery-item'); assert.equal(await evaluate("document.querySelector('#lightbox').open"), true);
+await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+await until("!document.querySelector('#lightbox').open");
+await until("document.activeElement.className === 'gallery-item'");
+assert.equal(await evaluate("document.activeElement.className"), 'gallery-item');
+await click('.gallery-item'); await click('.lightbox-close');
+assert.equal(await evaluate("document.querySelector('#lightbox').open"), false);
+assert.equal(await evaluate("document.querySelector('#music-toggle').hidden"), false);
+await until("!document.querySelector('#background-music').paused");
+await click('#music-toggle');
+assert.equal(await evaluate("document.querySelector('#background-music').paused"), true);
+assert.equal(await evaluate("document.querySelector('#music-toggle').getAttribute('aria-pressed')"), 'false');
+await click('#music-toggle');
+await until("!document.querySelector('#background-music').paused");
+assert.equal(await evaluate("document.querySelector('#background-music').loop"), true);
+assert.equal(await evaluate("document.querySelector('#background-music').volume"), 0.45);
+assert.equal(await evaluate("document.querySelector('#music-credit').textContent"), 'Kredit');
+assert.ok(await evaluate("document.querySelector('#music-credit a').getAttribute('href') === 'credits.html'"));
+assert.equal(await evaluate("document.querySelector('#hadiah').hidden"), true);
+assert.equal(await evaluate("document.querySelector('#rsvp-form').hidden"), true);
+assert.equal(await evaluate("document.querySelectorAll('.event-card a').length"), 2);
+assert.equal(await evaluate("document.querySelector('.event-card a').href"), 'https://maps.app.goo.gl/8wb2czyvFjzk9JqD8');
+// Konfigurasi uji hanya di memori Chrome; tidak ditulis ke situs.
+const injection = await call('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(window,'INVITATION_CONFIG',{configurable:true,set(v){delete window.INVITATION_CONFIG;v.rsvp={enabled:true,whatsappNumber:'6281234567890'};v.events[0].mapsUrl='https://maps.google.com/?q=Jakarta';v.events[1].enabled=false;v.events[0].startAt='2000-01-01T09:00:00+07:00';window.INVITATION_CONFIG=v;}});window.open=(url)=>{window.testOpenedUrl=url;return null;};` });
+await navigate('/?to=' + encodeURIComponent('Lia Amanda & Keluarga')); await until("document.body.classList.contains('js-ready')"); await click('#open-invitation');
+assert.equal(await evaluate("document.querySelector('#rsvp-form').hidden"), false);
+assert.equal(await evaluate("document.querySelectorAll('.event-card').length"), 1);
+assert.equal(await evaluate("document.querySelectorAll('.event-card a').length"), 1);
+assert.equal(await evaluate("document.querySelector('#countdown-status').textContent"), 'Waktu acara telah tiba');
+await evaluate("document.querySelector('#guest-message').value='Selamat & bahagia!';document.querySelector('#guest-count').value='3'");
+await click('#rsvp-form button');
+const wa = new URL(await evaluate('window.testOpenedUrl'));
+assert.equal(wa.hostname, 'wa.me'); assert.ok(wa.searchParams.get('text').includes('Lia Amanda & Keluarga')); assert.ok(wa.searchParams.get('text').includes('Jumlah orang: 3')); assert.ok(wa.searchParams.get('text').includes('Selamat & bahagia!'));
+await evaluate("document.querySelector('#attendance').value='Tidak Hadir';document.querySelector('#attendance').dispatchEvent(new Event('change'))");
+assert.ok(await evaluate("document.querySelector('#guest-count').disabled"));
+await call('Page.removeScriptToEvaluateOnNewDocument', { identifier: injection.identifier });
+await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+await navigate('/'); await until("document.body.classList.contains('js-ready')");
+assert.equal(await evaluate("getComputedStyle(document.documentElement).scrollBehavior"), 'auto');
+await call('Emulation.setScriptExecutionDisabled', { value: true }); await navigate('/');
+await call('Emulation.setScriptExecutionDisabled', { value: false });
+assert.ok(await evaluate("document.querySelectorAll('.event-card').length === 2 && getComputedStyle(document.querySelector('main')).display !== 'none'"));
+await screenshot('no-js');
+await navigate('/admin/link-generator.html'); await until("document.querySelector('#message-template').value.length > 0");
+await evaluate("document.querySelector('#guest-list').value='Nova Irdasari & Keluarga\\nLia Amanda & Keluarga\\n=1+1\\nIbu \\\"Siti\\\" & Keluarga';");
+await click('form button'); assert.equal(await evaluate("document.querySelectorAll('.result-card').length"), 4);
+await evaluate(`window.originalCreateObjectURL=URL.createObjectURL;URL.createObjectURL=function(blob){window.testDownloadBlob=blob;return window.originalCreateObjectURL(blob)};window.originalAnchorClick=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download){window.testDownloadName=this.download;return}return window.originalAnchorClick.call(this)}`);
+const manifestText = await evaluate("localStorage.getItem('wedding-roster-v1:alfian-novia')");
+const manifest = JSON.parse(manifestText);
+assert.equal(manifest.tickets.length, 4);
+assert.equal(manifest.tickets[0].name, 'Nova Irdasari & Keluarga');
+const guestLink = await evaluate("document.querySelector('.result-card a').href");
+await navigate('/admin/link-generator.html');
+await until("document.querySelector('#guest-list').value.includes('Nova Irdasari')");
+await click('form button');
+assert.equal(await evaluate("document.querySelector('.result-card a').href"), guestLink);
+assert.equal(new URL(await evaluate("document.querySelector('.result-card a').href")).searchParams.get('to'), 'Nova Irdasari & Keluarga');
+await size(390, 844); assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth')); await screenshot('admin');
+await evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined})");
+await click('.result-actions button'); await until("document.querySelector('.manual-copy')");
+assert.ok(await evaluate("document.querySelector('.manual-copy').value.includes('Nova')"));
+await size(360, 640);
+await navigate('/?to=' + 'A'.repeat(200)); await until("document.body.classList.contains('js-ready')");
+assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+await evaluate("document.querySelector('#open-invitation').scrollIntoView({block:'center'});document.querySelector('#open-invitation').focus()");
+await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+await until("document.body.classList.contains('is-open')");
+await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+assert.equal(await evaluate("document.activeElement.getAttribute('href')"), '#mempelai');
+const rejectedPlayback = await call('Page.addScriptToEvaluateOnNewDocument', { source: `HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('Simulated autoplay rejection','NotAllowedError'));` });
+await navigate('/'); await until("document.body.classList.contains('js-ready')"); await click('#open-invitation');
+await until("document.querySelector('#music-status').textContent.includes('Ketuk tombol musik')");
+assert.equal(await evaluate("document.querySelector('#music-toggle').hidden"), false);
+await call('Page.removeScriptToEvaluateOnNewDocument', { identifier: rejectedPlayback.identifier });
+const noMusic = await call('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(window,'INVITATION_CONFIG',{configurable:true,set(v){delete window.INVITATION_CONFIG;v.music.enabled=false;v.events.forEach(e=>e.mapsUrl='javascript:alert(1)');v.events[0].startAt='invalid';window.INVITATION_CONFIG=v;}});` });
+await navigate('/'); await until("document.body.classList.contains('js-ready')"); await click('#open-invitation');
+assert.equal(await evaluate("document.querySelector('#background-music')"), null);
+assert.equal(await evaluate("document.querySelector('#music-toggle').hidden"), true);
+assert.equal(await evaluate("document.querySelectorAll('.event-card a').length"), 0);
+assert.equal(await evaluate("document.querySelector('#countdown-status').textContent"), 'Jadwal acara akan dikonfirmasi.');
+await call('Page.removeScriptToEvaluateOnNewDocument', { identifier: noMusic.identifier });
+await navigate('/credits.html');
+assert.ok(await evaluate("document.querySelector('#music-attribution').textContent.includes('Kevin MacLeod')"));
+assert.ok(await evaluate("document.querySelector('#music-attribution').textContent.includes('CC BY 4.0')"));
+await size(390, 844); await navigate('/'); await until("document.body.classList.contains('js-ready')"); await click('#open-invitation');
+await evaluate("document.querySelector('#lokasi').scrollIntoView({block:'start',behavior:'instant'})");
+await evaluate('new Promise(resolve=>setTimeout(resolve,2200))');
+await screenshot('map-390');
+assert.equal(await evaluate("document.querySelectorAll('#location-list iframe').length"), 1);
+assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+const guestUrl = new URL(guestLink);
+await size(390, 844); await navigate(guestUrl.pathname + guestUrl.search); await until("document.body.classList.contains('js-ready')"); await click('#open-invitation');
+assert.equal(await evaluate("document.querySelector('#guest-pass').hidden"), false);
+await evaluate("document.querySelector('#guest-pass').scrollIntoView({block:'center',behavior:'instant'})");
+await screenshot('guest-qr');
+const qrImage = await evaluate("document.querySelector('#guest-qr').toDataURL('image/png')");
+await navigate('/admin/check-in.html');
+await evaluate("localStorage.removeItem('wedding-arrivals-v1:alfian-novia')"); await navigate('/admin/check-in.html');
+await until("!document.querySelector('#start-camera').disabled");
+await evaluate(`(async()=>{const blob=await (await fetch(${JSON.stringify(qrImage)})).blob();const data=new DataTransfer();data.items.add(new File([blob],'qr.png',{type:'image/png'}));const input=document.querySelector('#qr-image');input.files=data.files;input.dispatchEvent(new Event('change'))})()`);
+await until("!document.querySelector('#arrival-card').hidden");
+assert.equal(await evaluate("document.querySelector('#arrival-name').textContent"), 'Nova Irdasari & Keluarga');
+await evaluate("document.querySelector('#arrival-count').value='3'"); await click('#confirm-arrival');
+assert.ok(await evaluate("document.querySelector('#arrival-total').textContent.includes('3 orang')"));
+const rawQR = `WED1|alfian-novia|${manifest.tickets[0].token}`;
+await evaluate(`document.querySelector('#qr-text').value=${JSON.stringify(rawQR)}`); await click('#read-code');
+assert.ok(await evaluate("document.querySelector('#scan-status').textContent.includes('sudah tercatat')"));
+assert.equal(await evaluate("document.querySelectorAll('#arrivals li').length"), 1);
+await evaluate("document.querySelector('#qr-text').value='WED1|alfian-novia|'+'Z'.repeat(43)"); await click('#read-code');
+assert.ok(await evaluate("document.querySelector('#scan-status').textContent.includes('tidak terdaftar')"));
+await evaluate("document.querySelector('#qr-text').value='<script>alert(1)</script>'"); await click('#read-code');
+assert.equal(await evaluate("document.querySelector('#arrival-card').hidden"), true);
+await screenshot('check-in');
+await navigate('/admin/check-in.html');
+assert.equal(await evaluate("document.querySelectorAll('#arrivals li').length"), 1);
+await evaluate(`window.originalCreateObjectURL=URL.createObjectURL;URL.createObjectURL=function(blob){window.testDownloadBlob=blob;return window.originalCreateObjectURL(blob)};HTMLAnchorElement.prototype.click=function(){}`);
+await click('#export-arrivals');
+assert.ok((await evaluate('window.testDownloadBlob.text()')).includes('Nova Irdasari & Keluarga'));
+await until("!document.querySelector('#start-camera').disabled");
+// Kamera sintetis berisi gambar QR yang sama; memverifikasi jalur video tanpa kamera fisik.
+await evaluate(`(async()=>{const image=new Image();image.src=${JSON.stringify(qrImage)};await image.decode();const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;canvas.getContext('2d').drawImage(image,0,0);window.cameraTestStream=canvas.captureStream(10);window.cameraTestCanvas=canvas;Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>window.cameraTestStream});window.cameraTestTimer=setInterval(()=>canvas.getContext('2d').drawImage(image,0,0),100);})()`);
+await click('#start-camera');
+await until("document.querySelector('#scan-status').textContent.includes('sudah tercatat')");
+assert.ok(await evaluate("window.cameraTestStream.getTracks().every(t=>t.readyState==='ended')"));
+await evaluate('clearInterval(window.cameraTestTimer)');
+await evaluate("localStorage.removeItem('wedding-arrivals-v1:alfian-novia');localStorage.removeItem('wedding-roster-v1:alfian-novia')");
+assert.deepEqual(errors, []); assert.deepEqual(failedRequests, []);
+console.log('Lulus Chrome: 360/390/768/1440, Maps embed, musik, tamu tersimpan tanpa impor, token tetap, QR/gambar/kamera sintetis, tolak QR asing, duplikat, kehadiran/CSV, keyboard, tanpa JS.');
+await call('Page.close'); socket.close();

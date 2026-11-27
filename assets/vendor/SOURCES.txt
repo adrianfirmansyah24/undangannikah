@@ -1,0 +1,14 @@
+Bundled browser libraries, retrieved 27 November 2026.
+
+qrcode-generator by Kazuhiko Arase
+Source: https://github.com/kazuhikoarase/qrcode-generator
+File: js/dist/qrcode.js (distributed without modification)
+License: MIT; see qrcode-LICENSE.txt and source header.
+
+jsQR by cozmo and contributors
+Source: https://github.com/cozmo/jsQR
+File: dist/jsQR.js (distributed without modification)
+License: Apache-2.0; see jsQR-LICENSE.txt.
+
+These libraries run locally in the browser. No QR generation or guest data is
+sent to a QR service. Source files and applicable license notices are preserved.

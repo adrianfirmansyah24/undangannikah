@@ -1,0 +1,37 @@
+MUSIK UNDANGAN ALFIAN & NOVIA
+
+Track: Canon in D for Two Harps
+Artist / arranger / recording: Kevin MacLeod (incompetech.com)
+Composition: Johann Pachelbel
+ISRC: USUAN2000015
+
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License URL: https://creativecommons.org/licenses/by/4.0/
+Legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Official track page and attribution:
+https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN2000015
+Official licensing information:
+https://incompetech.com/music/royalty-free/licenses/
+Official download:
+https://incompetech.com/music/royalty-free/mp3-royaltyfree/Canon%20in%20D%20for%20Two%20Harps.mp3
+
+Checked and downloaded: 27 November 2026 (Asia/Jakarta).
+
+Used file: canon-in-d-two-harps.m4a
+Changes: converted from the official MP3 to AAC at 96 kbps for web delivery.
+The composition is not edited or shortened. The player reduces volume and loops.
+
+Attribution is displayed on credits.html, linked as Kredit in the footer,
+and generated from INVITATION_CONFIG.music.credit, with source and license links. Keep these credits and license
+information when reusing or publishing this recording. Do not imply that Kevin
+MacLeod endorses the invitation. The CC BY 4.0 license applies to this recording;
+it does not license the invitation's photographs or other separate materials.
+
+Attribution:
+"Canon in D for Two Harps" Kevin MacLeod (incompetech.com).
+Licensed under Creative Commons: By Attribution 4.0 License.
+https://creativecommons.org/licenses/by/4.0/
+
+SHA-256 of the distributed AAC file:
+9c66e7aac08dbebecd45b4b34542ed7394dfad24fdf5adb50f9cd8638ba136ae
