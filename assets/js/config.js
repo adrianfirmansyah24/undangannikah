@@ -1,7 +1,7 @@
-// Semua isi undangan diubah dari sini. Tanggal dan waktu masih contoh.
+// Semua isi undangan diubah dari sini. Tanggal dan waktu belum dikonfirmasi pemilik.
 // Setelah mengubah isi, jalankan `node scripts/sync-fallback.mjs` untuk fallback tanpa JS.
 window.INVITATION_CONFIG = {
-  isDemo: true,
+  isDemo: false,
   slug: 'alfian-novia',
   locale: 'id-ID',
   timeZone: 'Asia/Jakarta',

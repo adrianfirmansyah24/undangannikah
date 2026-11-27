@@ -4,7 +4,7 @@ Undangan statis berbahasa Indonesia, HTML/CSS/JavaScript vanilla tanpa database,
 
 Tema ivory, sage green, dan emas lembut. Kedua foto berasal dari berkas yang diberikan pengguna dan disalin menjadi JPEG teroptimasi, total sekitar 540 KB. Berkas asli di Downloads tetap utuh. Foto tidak digunakan untuk menyimpulkan identitas orang di dalamnya.
 
-**Mempelai: Alfian Mahendra & Novia Irdasari, disingkat Alfian & Novia. Tanggal dan waktu pada 20 Desember 2026 masih data demo.** Nova Irdasari & Keluarga dan Lia Amanda & Keluarga digunakan sebagai contoh penerima undangan, bukan mempelai. Lokasi memakai tautan Pelindo Tower yang diberikan pengguna, sementara dipasang untuk akad dan resepsi. Nomor panitia dan rekening belum diberikan.
+**Mempelai: Alfian Mahendra & Novia Irdasari, disingkat Alfian & Novia. Tanggal dan waktu pada 20 Desember 2026 belum dikonfirmasi pemilik.** Nova Irdasari & Keluarga dan Lia Amanda & Keluarga digunakan sebagai contoh penerima undangan, bukan mempelai. Lokasi memakai tautan Pelindo Tower yang diberikan pengguna, sementara dipasang untuk akad dan resepsi. Nomor panitia dan rekening belum diberikan.
 
 ## Membuka undangan
 
@@ -33,7 +33,7 @@ Edit **`assets/js/config.js`**. Inilah sumber data utama, dimuat sebelum kode ta
 
 | Data | Konfigurasi |
 | --- | --- |
-| Status demo | `isDemo`; ubah menjadi `false` setelah seluruh data asli disetujui |
+| Tampilan undangan | `isDemo: false`; label demo dan catatan contoh disembunyikan |
 | Nama dan keluarga | `couple.groom` / `couple.bride`: `nickname`, `fullName`, `parents` |
 | Foto profil opsional | `couple.groom.photo`, `couple.bride.photo`; kosong berarti disembunyikan |
 | Instagram opsional | `couple.groom.instagram`, `couple.bride.instagram`; URL HTTPS |
@@ -88,7 +88,7 @@ Untuk musik, simpan audio yang hak penggunaannya sudah dimiliki, misalnya `asset
 music: { enabled: true, src: 'assets/audio/lagu.mp3' }
 ```
 
-Audio dimuat setelah dibutuhkan. Musik dicoba setelah tombol Buka Undangan ditekan; browser dapat menolak pemutaran. Pengguna bisa mencoba kembali atau menjeda lewat tombol musik. Jika sumber kosong, kontrol disembunyikan; jika audio gagal, muncul keterangan. Musik demo kini aktif: **Canon in D for Two Harps — Kevin MacLeod**, instrumental harpa. Rekaman diunduh dari [situs resmi](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN2000015), berlisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Berkas dikonversi dari MP3 ke AAC 96 kbps agar lebih ringan, tanpa dipotong. Volume awal 45%, diputar berulang. Atribusi dan tautan lisensi tersedia di halaman `credits.html`, yang ditautkan sebagai “Kredit” di footer. Keterangan konversi juga ada di halaman tersebut. Pertahankan kredit ini saat menerbitkan; catatan sumber lengkap ada di `assets/audio/MUSIC-LICENSE.txt`. Lagu boleh dipakai termasuk untuk proyek komersial sesuai ketentuan atribusi lisensinya.
+Audio dimuat setelah dibutuhkan. Musik dicoba setelah tombol Buka Undangan ditekan; browser dapat menolak pemutaran. Pengguna bisa mencoba kembali atau menjeda lewat tombol musik. Jika sumber kosong, kontrol disembunyikan; jika audio gagal, muncul keterangan. Musik undangan: **Canon in D for Two Harps — Kevin MacLeod**, instrumental harpa. Rekaman diunduh dari [situs resmi](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN2000015), berlisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Berkas dikonversi dari MP3 ke AAC 96 kbps agar lebih ringan, tanpa dipotong. Volume awal 45%, diputar berulang. Atribusi dan tautan lisensi tersedia di halaman `credits.html`, yang ditautkan sebagai “Kredit” di footer. Keterangan konversi juga ada di halaman tersebut. Pertahankan kredit ini saat menerbitkan; catatan sumber lengkap ada di `assets/audio/MUSIC-LICENSE.txt`. Lagu boleh dipakai termasuk untuk proyek komersial sesuai ketentuan atribusi lisensinya.
 
 ## RSVP WhatsApp dan amplop digital
 
@@ -126,7 +126,7 @@ Tidak ada dependency layanan berbayar wajib untuk versi dasar. Paket gratis memp
 
 Dokumentasi resmi yang dicek 27 November 2026 menyatakan **Vercel Hobby untuk penggunaan pribadi nonkomersial**. Proyek undangan berbayar perlu mengecek paket komersial; biaya pengembangan saja juga berkaitan dengan penggunaan komersial. Lihat [Hobby](https://vercel.com/docs/plans/hobby), [harga](https://vercel.com/pricing), dan [fair use](https://vercel.com/docs/limits/fair-use-guidelines). Untuk alternatif, periksa syarat Cloudflare dan [batas Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/) sebelum deployment bisnis. Tidak ada pemilihan paket berbayar dalam implementasi ini.
 
-Preview WhatsApp pada hosting statis memakai metadata HTML umum. Nama dari `?to=` tidak otomatis menjadi preview personal tiap penerima. Setelah terbit, tambahkan `og:url` dan `og:image` berupa URL HTTPS absolut milik situs bila ingin preview foto. Penanda demo dan `noindex,nofollow` dipakai secara default; ubah `isDemo` dan segarkan HTML setelah siap.
+Preview WhatsApp pada hosting statis memakai metadata HTML umum. Nama dari `?to=` tidak otomatis menjadi preview personal tiap penerima. Setelah terbit, tambahkan `og:url` dan `og:image` berupa URL HTTPS absolut milik situs bila ingin preview foto. Tampilan saat ini memakai `isDemo: false`: label demo dan catatan contoh disembunyikan, metadata tidak memuat keterangan contoh. Perubahan ini tidak mengonfirmasi tanggal atau jam acara; jadwal harus tetap diperiksa pemilik.
 
 ## Struktur
 
